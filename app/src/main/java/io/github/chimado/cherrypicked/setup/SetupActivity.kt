@@ -455,7 +455,7 @@ class SetupActivity : Activity() {
 
     private fun exportSetup(): String {
         val f = backupFile() ?: return "Storage not available"
-        return try { f.writeDurably(store.load().toJson()); "Saved. Copy it off with: adb pull /sdcard/Android/data/$PKG/files/$CONFIG_FILE_NAME" }
+        return try { f.writeDurably(store.loadOrThrow().toJson()); "Saved. Copy it off with: adb pull /sdcard/Android/data/$PKG/files/$CONFIG_FILE_NAME" }
         catch (_: IOException) { "Couldn't save" }
     }
 

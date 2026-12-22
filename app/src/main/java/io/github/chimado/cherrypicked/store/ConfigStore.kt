@@ -9,23 +9,30 @@ class ConfigStore(private val dir: File) {
     private var loaded = Config()
     private var loadedAt = 0L // lastModified of the file [loaded] came from; 0 = none
 
+    private var unreadable = false // the last load failed, so what the caller holds is not the owner's setup
+
+    /** Defaults when the file can't be read right now (never crash boot on it); [save] then refuses until a load works. */
+    fun load(): Config = try { loadOrThrow() } catch (_: IOException) { Config() }
+
     /** Parses only when the file changed since the last load or save through this store. */
-    fun load(): Config {
+    fun loadOrThrow(): Config {
         val m = file.lastModified()
-        if (m != 0L && m == loadedAt) return loaded
-        return (parse() ?: return Config()).also { loaded = it; loadedAt = m }
+        if (m == 0L || m != loadedAt) {
+            unreadable = true
+            loaded = parse()
+            loadedAt = m
+        }
+        unreadable = false
+        return loaded
     }
 
-    /** null = unreadable right now: use defaults for this call but cache nothing, so a later save can't persist them. */
-    private fun parse(): Config? {
+    private fun parse(): Config {
         if (!file.exists()) return Config()
         return try {
             Config.fromJson(file.readText())
         } catch (e: ConfigFormatException) {
             keepBad()
             Config()
-        } catch (e: IOException) {
-            null // never crash boot on unreadable config
         }
     }
 
@@ -34,6 +41,7 @@ class ConfigStore(private val dir: File) {
     }
 
     fun save(c: Config) {
+        if (unreadable) throw IOException("config.json could not be read; not overwriting it")
         file.writeDurably(c.toJson())
         loaded = c
         loadedAt = file.lastModified()

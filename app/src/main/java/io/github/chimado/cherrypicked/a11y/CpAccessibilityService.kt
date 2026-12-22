@@ -37,6 +37,7 @@ import java.io.IOException
 class CpAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var lastWindowPkg: String? = null
+    private var screenOn = true
     private var wakeAt = -1L // uptime of the last screen on, until our home's first showing after it
     private var registered = false
     private val tvInputPackages by lazy { tvInputPackages(this) }
@@ -112,7 +113,7 @@ class CpAccessibilityService : AccessibilityService() {
 
     private val wakeCheck = Runnable {
         val fg = lastWindowPkg
-        val pkg = autoOpen(this, Trigger.WAKE, fg, tvInputPackages, screenOn = wakeAt >= 0)
+        val pkg = autoOpen(this, Trigger.WAKE, fg, tvInputPackages, screenOn)
         Log.i("CP", "wake fg=$fg open=$pkg")
     }
 
@@ -121,7 +122,8 @@ class CpAccessibilityService : AccessibilityService() {
             Log.i("CP", "${i.action?.substringAfterLast('.')} pid=${Process.myPid()} t=${SystemClock.elapsedRealtime()}")
             if (i.action == Intent.ACTION_SCREEN_OFF) { current?.closePanel(); current?.dismissNotice(); if (remoteLazy.isInitialized()) remote.dismissNotice(); if (inProcessLazy.isInitialized()) inProcess.dismissNotice() } // a notice must not reappear on wake
             if (i.action == Intent.ACTION_SCREEN_OFF && sleepEndMs != null) { Log.i("CP", "sleep cleared (screen off)"); saveSleep(null) } // uptime pauses in sleep: a stale timer would fire after wake
-            wakeAt = if (i.action == Intent.ACTION_SCREEN_ON) SystemClock.uptimeMillis() else -1L
+            screenOn = i.action == Intent.ACTION_SCREEN_ON
+            wakeAt = if (screenOn) SystemClock.uptimeMillis() else -1L
             if (i.action == Intent.ACTION_SCREEN_ON) refreshRemaps()
             // No wait on wake: open main as the screen goes off, so it is already up when the TV turns on; check
             // again on wake in case that open didn't stick. A TV that sleeps on an input is left on it both times.
