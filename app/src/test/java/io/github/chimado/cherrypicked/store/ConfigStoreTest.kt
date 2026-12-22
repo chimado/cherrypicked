@@ -60,6 +60,19 @@ class ConfigStoreTest {
         assertEquals(Config(), ConfigStore(tmp.root).load())
     }
 
+    @Test fun aFailedReadIsNeverSavedBack() {
+        val f = File(tmp.root, "config.json")
+        f.mkdir() // reading a directory fails like a disk error
+        val s = ConfigStore(tmp.root)
+        val edited = s.load().copy(autoOpen = true) // defaults, not the owner's setup
+        f.delete()
+        f.writeText(Config(mainApp = "m").toJson())
+        assertThrows(java.io.IOException::class.java) { s.save(edited) }
+        assertEquals("m", s.load().mainApp)
+        s.save(s.load().copy(autoOpen = true)) // readable again: saving works
+        assertEquals("m", ConfigStore(tmp.root).load().mainApp)
+    }
+
     @Test fun unreadablePathFallsBack() {
         File(tmp.root, "config.json").mkdir()
         assertEquals(Config(), ConfigStore(tmp.root).load())
